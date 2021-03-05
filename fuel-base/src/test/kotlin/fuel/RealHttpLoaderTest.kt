@@ -1,8 +1,5 @@
 package fuel
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -19,67 +16,49 @@ internal class RealHttpLoaderTest {
     private lateinit var mockWebServer: MockWebServer
 
     @Before
-    fun setUp() {
+    fun `before test`() {
         realHttpLoader = RealHttpLoader(OkHttpClient())
+
         mockWebServer = MockWebServer()
+        mockWebServer.start()
     }
 
     @After
-    fun tearDown() {
+    fun `after test`() {
         mockWebServer.shutdown()
     }
 
     @Test(expected = HttpException::class)
-    fun `Unsuccessful 404 Error`() = runBlocking {
+    fun `unsuccessful 404 Error`() {
         mockWebServer.enqueue(MockResponse().setResponseCode(404).setBody("Hello World"))
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val unsuccessfulRequest = Request.Builder().data(mockWebServer.url("get")).build()
 
-        val string = withContext(Dispatchers.IO) {
-            realHttpLoader.get(unsuccessfulRequest).body!!.string()
-        }
+        val string = realHttpLoader.get(unsuccessfulRequest).response().body!!.string()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("GET", request1.method)
         assertEquals(string, "Hello World")
     }
 
     @Test
-    fun getTestData() = runBlocking {
+    fun `get test data`() {
         mockWebServer.enqueue(MockResponse().setBody("Hello World"))
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val request = Request.Builder().data(mockWebServer.url("get")).build()
 
-        val string = withContext(Dispatchers.IO) {
-            realHttpLoader.get(request).body!!.string()
-        }
+        val string = realHttpLoader.get(request).response().body!!.string()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("GET", request1.method)
         assertEquals(string, "Hello World")
     }
 
     @Test
-    fun postTestData() = runBlocking {
+    fun `post test data`() {
         mockWebServer.enqueue(MockResponse())
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val requestBody = "Hi?".toRequestBody("text/html".toMediaType())
         val request = Request.Builder()
@@ -87,49 +66,30 @@ internal class RealHttpLoaderTest {
             .requestBody(requestBody)
             .build()
 
-        withContext(Dispatchers.IO) {
-            realHttpLoader.post(request)
-        }
-
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        realHttpLoader.post(request).response()
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("POST", request1.method)
-        val utf8 = withContext(Dispatchers.IO) {
-            request1.body.readUtf8()
-        }
+        val utf8 = request1.body.readUtf8()
         assertEquals("Hi?", utf8)
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun `empty response body for post`() = runBlocking {
+    fun `empty response body for post`() {
         mockWebServer.enqueue(MockResponse())
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val request = Request.Builder().data(mockWebServer.url("post")).build()
 
-        withContext(Dispatchers.IO) {
-            realHttpLoader.post(request)
-        }
+        realHttpLoader.post(request).response()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("POST", request1.method)
     }
 
     @Test
-    fun putTestData() = runBlocking {
+    fun `put test data`() {
         mockWebServer.enqueue(MockResponse())
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val requestBody = "Put There".toRequestBody("text/html".toMediaType())
         val request = Request.Builder()
@@ -137,49 +97,31 @@ internal class RealHttpLoaderTest {
             .requestBody(requestBody)
             .build()
 
-        withContext(Dispatchers.IO) {
-            realHttpLoader.put(request)
-        }
+        realHttpLoader.put(request).response()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("PUT", request1.method)
-        val utf8 = withContext(Dispatchers.IO) {
-            request1.body.readUtf8()
-        }
+        val utf8 = request1.body.readUtf8()
         assertEquals("Put There", utf8)
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun `empty response body for put`() = runBlocking {
+    fun `empty response body for put`() {
         mockWebServer.enqueue(MockResponse())
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val request = Request.Builder().data(mockWebServer.url("put")).build()
 
-        withContext(Dispatchers.IO) {
-            realHttpLoader.put(request)
-        }
+        realHttpLoader.put(request).response()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("PUT", request1.method)
     }
 
     @Test
-    fun patchTestData() = runBlocking {
+    fun `patch test data`() {
         mockWebServer.enqueue(MockResponse())
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val requestBody = "Hello There".toRequestBody("text/html".toMediaType())
         val request = Request.Builder()
@@ -187,95 +129,61 @@ internal class RealHttpLoaderTest {
             .requestBody(requestBody)
             .build()
 
-        withContext(Dispatchers.IO) {
-            realHttpLoader.patch(request)
-        }
+        realHttpLoader.patch(request).response()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("PATCH", request1.method)
-        val utf8 = withContext(Dispatchers.IO) {
-            request1.body.readUtf8()
-        }
+        val utf8 = request1.body.readUtf8()
         assertEquals("Hello There", utf8)
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun `empty response body for patch`() = runBlocking {
+    fun `empty response body for patch`() {
         mockWebServer.enqueue(MockResponse())
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val request = Request.Builder().data(mockWebServer.url("patch")).build()
 
-        withContext(Dispatchers.IO) {
-            realHttpLoader.patch(request)
-        }
+        realHttpLoader.patch(request).response()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("PATCH", request1.method)
     }
 
     @Test
-    fun deleteTestData() = runBlocking {
+    fun `delete test data`() {
         mockWebServer.enqueue(MockResponse().setBody("Hello World"))
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val request = Request.Builder()
             .data(mockWebServer.url("delete"))
             .requestBody(null)
             .build()
 
-        val string = withContext(Dispatchers.IO) {
-            realHttpLoader.delete(request).body!!.string()
-        }
+        val string = realHttpLoader.delete(request).response().body!!.string()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("DELETE", request1.method)
         assertEquals(string, "Hello World")
     }
 
     @Test
-    fun headTestData() = runBlocking {
+    fun `head test data`() {
         mockWebServer.enqueue(MockResponse())
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val request = Request.Builder().data(mockWebServer.url("head")).build()
 
-        withContext(Dispatchers.IO) {
-            realHttpLoader.head(request)
-        }
+        realHttpLoader.head(request).response()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
-        assertEquals("GET", request1.method)
+        assertEquals("HEAD", request1.method)
     }
 
     @Test
-    fun connectTestData() = runBlocking {
+    fun `connect test data`() {
         mockWebServer.enqueue(MockResponse())
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val request = Request.Builder()
             .data(mockWebServer.url("connect"))
@@ -283,34 +191,22 @@ internal class RealHttpLoaderTest {
             .requestBody(null)
             .build()
 
-        withContext(Dispatchers.IO) {
-            realHttpLoader.method(request)
-        }
+        realHttpLoader.method(request).response()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("CONNECT", request1.method)
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun `empty method for CONNECT`() = runBlocking {
+    fun `empty method for CONNECT`() {
         mockWebServer.enqueue(MockResponse())
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
 
         val request = Request.Builder().data(mockWebServer.url("connect")).build()
 
-        withContext(Dispatchers.IO) {
-            realHttpLoader.method(request)
-        }
+        realHttpLoader.method(request).response()
 
-        val request1 = withContext(Dispatchers.IO) {
-            mockWebServer.takeRequest()
-        }
+        val request1 = mockWebServer.takeRequest()
 
         assertEquals("CONNECT", request1.method)
     }

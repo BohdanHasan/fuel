@@ -1,102 +1,77 @@
 package fuel
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
 internal class HttpLoaderBuilderTest {
 
-    @Test
-    fun `default okhttp settings`() = runBlocking {
-        val mockWebServer = MockWebServer().apply {
-            enqueue(MockResponse().setBody("Hello World"))
-        }
+    private lateinit var mockWebServer: MockWebServer
 
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
+    @Before
+    fun `before test`() {
+        mockWebServer = MockWebServer()
+        mockWebServer.start()
+    }
 
-        val request = Request.Builder().data(mockWebServer.url("hello")).build()
-        val response = HttpLoader().get(request).body!!.string()
-        assertEquals("Hello World", response)
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.shutdown()
-        }
+    @After
+    fun `after test`() {
+        mockWebServer.shutdown()
     }
 
     @Test
-    fun `setting connect timeouts`() = runBlocking {
-        val mockWebServer = MockWebServer().apply {
-            enqueue(MockResponse().setBody("Hello World"))
-        }
+    fun `default okhttp settings`() {
+        mockWebServer.enqueue(MockResponse().setBody("Hello World"))
 
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
+        val request = Request.Builder().data(mockWebServer.url("hello")).build()
+        val response = HttpLoader().get(request).response().body!!.string()
+        assertEquals("Hello World", response)
 
-        val httpLoader = HttpLoader.Builder()
+        mockWebServer.shutdown()
+    }
+
+    @Test
+    fun `setting connect timeouts`() {
+        mockWebServer.enqueue(MockResponse().setBody("Hello World"))
+
+        val httpLoader = FuelBuilder()
             .okHttpClient {
                 OkHttpClient.Builder().connectTimeout(30L, TimeUnit.MILLISECONDS).build()
             }
-            .build()
-        val request = Request.Builder().data(mockWebServer.url("hello")).build()
-        val response = httpLoader.get(request).body!!.string()
-        assertEquals("Hello World", response)
+            .buildBlocking()
 
-        withContext(Dispatchers.IO) {
-            mockWebServer.shutdown()
-        }
+        val request = Request.Builder().data(mockWebServer.url("hello")).build()
+        val response = httpLoader.get(request).response().body!!.string()
+        assertEquals("Hello World", response)
     }
 
     @Test
-    fun `setting call timeouts`() = runBlocking {
-        val mockWebServer = MockWebServer().apply {
-            enqueue(MockResponse().setBody("Hello World 2"))
-        }
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
+    fun `setting call timeouts`() {
+        mockWebServer.enqueue(MockResponse().setBody("Hello World 2"))
 
         val okhttp = OkHttpClient.Builder().callTimeout(30L, TimeUnit.MILLISECONDS).build()
-        val httpLoader = HttpLoader.Builder().okHttpClient(okhttp).build()
+        val httpLoader = FuelBuilder().okHttpClient(okhttp).buildBlocking()
         val request = Request.Builder().data(mockWebServer.url("hello2")).build()
-        val response = httpLoader.get(request).body!!.string()
+        val response = httpLoader.get(request).response().body!!.string()
         assertEquals("Hello World 2", response)
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.shutdown()
-        }
     }
 
     @Test
-    fun `no socket response`() = runBlocking {
-        val mockWebServer = MockWebServer().apply {
-            enqueue(MockResponse().setBody("{}").setSocketPolicy(SocketPolicy.NO_RESPONSE))
-        }
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.start()
-        }
+    fun `no socket response`() {
+        mockWebServer.enqueue(MockResponse().setBody("{}").setSocketPolicy(SocketPolicy.NO_RESPONSE))
 
         val request = Request.Builder().data(mockWebServer.url("socket")).build()
         try {
-            HttpLoader().get(request).body!!.string()
+            HttpLoader().get(request).response().body!!.string()
         } catch (ste: SocketTimeoutException) {
             assertEquals("timeout", ste.message)
-        }
-
-        withContext(Dispatchers.IO) {
-            mockWebServer.shutdown()
         }
     }
 }
