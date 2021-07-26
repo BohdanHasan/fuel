@@ -1,47 +1,55 @@
-import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
-
 plugins {
     kotlin("multiplatform")
-    kotlin("plugin.serialization") version "1.4.32"
+    kotlin("plugin.serialization") version "1.5.30-M1"
     `maven-publish`
 }
 
-group = "fuel.serialization"
-
 kotlin {
-    /* Targets configuration omitted.
-    *  To find out how to configure the targets, please follow the link:
-    *  https://kotlinlang.org/docs/reference/building-mpp-with-gradle.html#setting-up-targets */
-    jvm()
-    js().browser()
-
-    // workaround 1: select iOS target platform depending on the Xcode environment variables
-    val iOSTarget: (String) -> KotlinNativeTarget =
-        if (System.getenv("SDK_NAME")?.startsWith("iphoneos") == true)
-            ::iosArm64
-        else
-            ::iosX64
-
-    iOSTarget("ios")
-
+    jvm {
+        compilations.all {
+            kotlinOptions.jvmTarget = "1.8"
+        }
+        testRuns["test"].executionTask.configure {
+            useJUnit()
+        }
+    }
+    js(IR) {
+        binaries.executable()
+        browser {
+            commonWebpackConfig {
+                cssSupport.enabled = true
+            }
+        }
+    }
+    iosX64 {
+        binaries {
+            framework {
+                baseName = "Fuel-Serialization"
+            }
+        }
+    }
     explicitApi()
-
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation(kotlin("stdlib-common"))
-                api(project(":fuel-singleton"))
-                api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.1.0")
+                api(project(":fuel"))
+                api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.2.2")
             }
         }
         val commonTest by getting {
             dependencies {
-                implementation(kotlin("test-common"))
-                implementation(kotlin("test-annotations-common"))
+                implementation(kotlin("test"))
             }
         }
         val jvmMain by getting
-        val jvmTest by getting
+        val jvmTest by getting {
+            dependencies {
+                implementation("com.squareup.okhttp3:mockwebserver:5.0.0-alpha.2")
+            }
+        }
         val jsMain by getting
+        val jsTest by getting
+        val iosX64Main by getting
+        val iosX64Test by getting
     }
 }
